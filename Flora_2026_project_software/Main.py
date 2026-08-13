@@ -9,7 +9,6 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 import io
 from Matrix import Ui_Matrix_Dialog
-
 checkFlora = False
 checkDend = False
 checkGrad = False
