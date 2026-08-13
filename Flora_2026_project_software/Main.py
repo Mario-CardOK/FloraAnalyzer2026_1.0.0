@@ -8,7 +8,6 @@ import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
 import io
-
 from Matrix import Ui_Matrix_Dialog
 
 checkFlora = False
