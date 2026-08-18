@@ -9,6 +9,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QScrollArea,
                                QLabel, QVBoxLayout, QSizePolicy)
+
+from Dendo import Ui_DendoWindow
 from Main_Body import Ui_Dialog          # ваше главное окно (UI)
 from Matrix import Ui_Matrix_Dialog      # окно с матрицей (UI)
 
@@ -58,7 +60,7 @@ def ex_matrix(file_path):
     matrix = pd.merge(df_result, flora_terr, on='Territories')
     return matrix
 
-def flora_matrix(df):
+def flora_matrix(df, flag = True):
     species_by_territory = {}
     for _, row in df.iterrows():
         territory = row['Territories']
@@ -74,27 +76,27 @@ def flora_matrix(df):
             matrix.loc[t1, t2] = common
 
     matrix.to_excel('floristic_matrix.xlsx')
-
-    fig, ax = plt.subplots(figsize=(max(6, len(territories) * 0.5),
-                                    max(4, len(territories) * 0.4)))
-    ax.axis('off')
-    table = ax.table(cellText=matrix.values,
-                     rowLabels=matrix.index,
-                     colLabels=matrix.columns,
-                     cellLoc='center',
-                     loc='center')
-    table.auto_set_font_size(False)
-    table.set_fontsize(10)
-    table.scale(1.2, 1.2)
-    plt.tight_layout()
-    return fig
-
-def to_terr_spesies(file_path):
-    df = pd.read_excel(file_path)
-    species_by_territory = {}
+    if(flag):
+        fig, ax = plt.subplots(figsize=(max(6, len(territories) * 0.5),
+                                        max(4, len(territories) * 0.4)))
+        ax.axis('off')
+        table = ax.table(cellText=matrix.values,
+                         rowLabels=matrix.index,
+                         colLabels=matrix.columns,
+                         cellLoc='center',
+                         loc='center')
+        table.auto_set_font_size(False)
+        table.set_fontsize(10)
+        table.scale(1.2, 1.2)
+        plt.tight_layout()
+        return fig
+    else:
+        return matrix
 
 def flora_dendro(file_path):
-    matrix = ex_matrix(file_path)
+    df_species = ex_matrix(
+        file_path)  # получаем DataFrame со списками видов
+    matrix = flora_matrix(df_species, False)
     total_species = pd.Series(np.diag(matrix), index=matrix.index)
 
     distance_matrix = pd.DataFrame(index=matrix.index, columns=matrix.columns, dtype=float)
@@ -109,20 +111,16 @@ def flora_dendro(file_path):
                 jaccard = common / union
                 distance = 1 - jaccard
             distance_matrix.loc[i, j] = distance
+            distance_matrix.loc[j, i] = distance  # симметричное заполнение
 
     dist_vector = squareform(distance_matrix.values)
     linkage_matrix = linkage(dist_vector, method='ward')
 
     fig, ax = plt.subplots()
-    ax.axis('off')
-    table = ax.table(cellText=matrix.values,
-                     rowLabels=matrix.index,
-                     colLabels=matrix.columns,
-                     cellLoc='center',
-                     loc='center')
-    table.auto_set_font_size(False)
-    table.set_fontsize(10)
-    table.scale(1.2, 1.2)
+    dendrogram(linkage_matrix, labels=matrix.index, leaf_rotation=90, leaf_font_size=8)
+    plt.title('Дендрограмма сходства территорий (коэффициент Жаккара)')
+    plt.xlabel('Территория')
+    plt.ylabel('Расстояние')
     plt.tight_layout()
     return fig
 class MatrixWindow(QDialog, Ui_Matrix_Dialog):
@@ -156,6 +154,38 @@ class MatrixWindow(QDialog, Ui_Matrix_Dialog):
         self.scroll_area.updateGeometry()
         self.update()
 
+from PySide6.QtWidgets import QDialog, QVBoxLayout, QScrollArea, QLabel
+from PySide6.QtCore import Qt
+
+class DendroWindow(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Дендрограмма")
+        self.resize(800, 600)
+
+        # Создаём главный layout
+        layout = QVBoxLayout(self)
+
+        # Лейбл для изображения
+        self.labelDend = QLabel(self)
+        self.labelDend.setAlignment(Qt.AlignCenter)
+        self.labelDend.setStyleSheet("background-color: white;")
+
+        # Область прокрутки
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.scroll_area.setWidget(self.labelDend)
+
+        # Добавляем в layout
+        layout.addWidget(self.scroll_area)
+        self.setLayout(layout)   # обязательно!
+
+    def set_image(self, pixmap):
+        self.labelDend.setPixmap(pixmap)
+        self.labelDend.setFixedSize(pixmap.size())
+        self.scroll_area.updateGeometry()
 class Main(QDialog, Ui_Dialog):
     def __init__(self):
         super().__init__()
@@ -174,14 +204,18 @@ class Main(QDialog, Ui_Dialog):
             return
 
         if self.checkBox_flora_matrix.isChecked():
-            # Получаем DataFrame со списками видов по территориям
             temp = ex_matrix(self.file_path)
-            # Передаём этот DataFrame в flora_matrix (теперь она принимает DataFrame)
             fig = flora_matrix(temp)
             pixmap = figure_to_pixmap(fig)
             self.second_win = MatrixWindow(self)
             self.second_win.set_image(pixmap)
-            self.second_win.exec()
+            self.second_win.show()
+        if self.checkDend.isChecked():
+            fig = flora_dendro(self.file_path)
+            pixmap = figure_to_pixmap(fig)
+            self.dendro_win = DendroWindow(self)
+            self.dendro_win.set_image(pixmap)
+            self.dendro_win.show()
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
