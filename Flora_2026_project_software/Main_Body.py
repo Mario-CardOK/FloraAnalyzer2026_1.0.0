@@ -72,4 +72,3 @@ class Ui_Dialog(object):
         self.pushButton_create.setText(QCoreApplication.translate("Dialog", u"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c", None))
         self.label.setText(QCoreApplication.translate("Dialog", u"\u041f\u0443\u0442\u044c:", None))
     # retranslateUi
-

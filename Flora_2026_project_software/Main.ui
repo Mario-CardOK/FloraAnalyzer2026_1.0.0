@@ -95,17 +95,30 @@
     <string>Путь:</string>
    </property>
   </widget>
-  <widget class="QProgressBar" name="progressBar">
+  <widget class="QLabel" name="label_2">
    <property name="geometry">
     <rect>
-     <x>170</x>
-     <y>200</y>
-     <width>118</width>
-     <height>23</height>
+     <x>290</x>
+     <y>100</y>
+     <width>49</width>
+     <height>16</height>
     </rect>
    </property>
-   <property name="value">
-    <number>24</number>
+   <property name="text">
+    <string>Буфер:</string>
+   </property>
+  </widget>
+  <widget class="QLabel" name="label_name_buffer">
+   <property name="geometry">
+    <rect>
+     <x>350</x>
+     <y>100</y>
+     <width>231</width>
+     <height>16</height>
+    </rect>
+   </property>
+   <property name="text">
+    <string>space.xlsx</string>
    </property>
   </widget>
  </widget>
