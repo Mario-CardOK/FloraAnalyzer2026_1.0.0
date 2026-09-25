@@ -1,13 +1,5 @@
 # -*- coding: utf-8 -*-
 
-################################################################################
-## Form generated from reading UI file 'ForMain.ui'
-##
-## Created by: Qt User Interface Compiler version 6.11.1
-##
-## WARNING! All changes made in this file will be lost when recompiling UI file!
-################################################################################
-
 from PySide6.QtCore import (QCoreApplication, QDate, QDateTime, QLocale,
     QMetaObject, QObject, QPoint, QRect,
     QSize, QTime, QUrl, Qt)
@@ -18,6 +10,7 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QLabel,
     QLineEdit, QPushButton, QSizePolicy, QVBoxLayout,
     QWidget)
+
 
 class Ui_Dialog(object):
     def setupUi(self, Dialog):
@@ -36,24 +29,23 @@ class Ui_Dialog(object):
         self.verticalLayout = QVBoxLayout(self.verticalLayoutWidget)
         self.verticalLayout.setObjectName(u"verticalLayout")
         self.verticalLayout.setContentsMargins(0, 0, 0, 0)
+
         self.checkBox_flora_matrix = QCheckBox(self.verticalLayoutWidget)
         self.checkBox_flora_matrix.setObjectName(u"checkBox_flora_matrix")
-
         self.verticalLayout.addWidget(self.checkBox_flora_matrix)
 
         self.checkDend = QCheckBox(self.verticalLayoutWidget)
         self.checkDend.setObjectName(u"checkDend")
-
         self.verticalLayout.addWidget(self.checkDend)
 
         self.checkGrad = QCheckBox(self.verticalLayoutWidget)
         self.checkGrad.setObjectName(u"checkGrad")
-
         self.verticalLayout.addWidget(self.checkGrad)
 
         self.pushButton_create = QPushButton(Dialog)
         self.pushButton_create.setObjectName(u"pushButton_create")
         self.pushButton_create.setGeometry(QRect(60, 200, 81, 26))
+
         self.label = QLabel(Dialog)
         self.label.setObjectName(u"label")
         self.label.setGeometry(QRect(30, 50, 49, 16))
@@ -61,14 +53,18 @@ class Ui_Dialog(object):
         self.retranslateUi(Dialog)
 
         QMetaObject.connectSlotsByName(Dialog)
-    # setupUi
 
     def retranslateUi(self, Dialog):
         Dialog.setWindowTitle(QCoreApplication.translate("Dialog", u"Dialog", None))
-        self.pushButton_load.setText(QCoreApplication.translate("Dialog", u"\u0417\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u044c \u0444\u0430\u0439\u043b", None))
-        self.checkBox_flora_matrix.setText(QCoreApplication.translate("Dialog", u"\u0424\u043b\u043e\u0440\u0438\u0441\u0442\u0438\u0447\u0435\u0441\u043a\u0430\u044f \u043c\u0430\u0442\u0440\u0438\u0446\u0430", None))
-        self.checkDend.setText(QCoreApplication.translate("Dialog", u"\u0414\u0435\u043d\u0434\u0440\u043e\u0433\u0440\u0430\u043c\u043c\u0430", None))
-        self.checkGrad.setText(QCoreApplication.translate("Dialog", u"\u0422\u0435\u043f\u043b\u043e\u0432\u0430\u044f \u043a\u0430\u0440\u0442\u0430 \u0441\u0445\u043e\u0434\u0441\u0442\u0432\u0430", None))
-        self.pushButton_create.setText(QCoreApplication.translate("Dialog", u"\u0412\u044b\u043f\u043e\u043b\u043d\u0438\u0442\u044c", None))
-        self.label.setText(QCoreApplication.translate("Dialog", u"\u041f\u0443\u0442\u044c:", None))
-    # retranslateUi
+        self.pushButton_load.setText(QCoreApplication.translate(
+            "Dialog", u"Загрузить файл", None))
+        self.checkBox_flora_matrix.setText(QCoreApplication.translate(
+            "Dialog", u"Флористическая матрица", None))
+        self.checkDend.setText(QCoreApplication.translate(
+            "Dialog", u"Дендрограмма", None))
+        self.checkGrad.setText(QCoreApplication.translate(
+            "Dialog", u"Тепловая карта сходства", None))
+        self.pushButton_create.setText(QCoreApplication.translate(
+            "Dialog", u"Выполнить", None))
+        self.label.setText(QCoreApplication.translate(
+            "Dialog", u"Путь:", None))

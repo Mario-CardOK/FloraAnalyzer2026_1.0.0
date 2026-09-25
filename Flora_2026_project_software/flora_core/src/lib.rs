@@ -102,7 +102,6 @@ fn flora_matrix(
     territories: Vec<String>,
     species_lists: Vec<Vec<String>>,
 ) -> PyResult<(Vec<String>, Vec<Vec<usize>>)> {
-    // Освобождаем GIL на время тяжёлого двойного цикла
     py.allow_threads(|| {
         let n = territories.len();
         let sets: Vec<HashSet<&String>> =
@@ -149,7 +148,6 @@ fn compute_linkage(py: Python, dist: Vec<Vec<f64>>, method_str: &str) -> PyResul
         _ => Method::Average,
     };
 
-    // Освобождаем GIL на время кластеризации
     py.allow_threads(|| {
         let n = dist.len();
         let mut cond = Vec::with_capacity(n * (n - 1) / 2);
