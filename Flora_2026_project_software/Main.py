@@ -1,31 +1,44 @@
 import matplotlib
-matplotlib.use('Agg')
-import sys
-sys.stdout.reconfigure(line_buffering=True)
+
+matplotlib.use("Agg")
+
 import sys
 import io
-import traceback
 import os
+import traceback
 import pandas as pd
 import matplotlib.pyplot as plt
 import numpy as np
+
 from PySide6.QtCore import Qt, QThread, Signal, QObject
-from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QApplication, QDialog, QScrollArea,
-                               QLabel, QVBoxLayout, QSizePolicy,
-                               QMessageBox)
-import seaborn as sns
+from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QScrollArea,
+    QLabel,
+    QVBoxLayout,
+    QSizePolicy,
+    QMessageBox,
+    QTableView,
+    QAbstractItemView,
+    QHeaderView,
+)
+
 from Dendo import Ui_DendoWindow
 from Main_ui import Ui_Dialog
 from Matrix import Ui_Matrix_Dialog
 
-from flora_wrapper import (ex_matrix, flora_matrix,
-                           flora_dendro, flora_jaccar,
-                           build_matrix_figure)
+from flora_wrapper import (
+    ex_matrix,
+    flora_matrix,
+    flora_dendro_from_df,
+    flora_jaccar_from_df,
+)
 
 
 def get_script_dir():
-    if getattr(sys, 'frozen', False):
+    if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
 
@@ -33,15 +46,15 @@ def get_script_dir():
 def get_save_dir():
     try:
         d = get_script_dir()
-        test = os.path.join(d, '.write_test')
-        with open(test, 'w') as f:
-            f.write('')
+        test = os.path.join(d, ".write_test")
+        with open(test, "w") as f:
+            f.write("")
         os.remove(test)
         return d
     except Exception:
-        docs = os.path.join(os.path.expanduser('~'), 'Documents')
+        docs = os.path.join(os.path.expanduser("~"), "Documents")
         if not os.path.isdir(docs):
-            docs = os.path.expanduser('~')
+            docs = os.path.expanduser("~")
         return docs
 
 
@@ -57,7 +70,7 @@ def show_error(parent, title, message, details=""):
 
 def figure_to_png_bytes(fig, dpi=100):
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=dpi, bbox_inches='tight')
+    fig.savefig(buf, format="png", dpi=dpi)
     buf.seek(0)
     return buf.getvalue()
 
@@ -67,27 +80,36 @@ class MatrixWindow(QDialog, Ui_Matrix_Dialog):
         super().__init__(parent)
         self.setupUi(self)
         self.setWindowTitle("Флористическая матрица")
-        self.resize(800, 600)
+        self.resize(900, 700)
         layout = self.layout()
-        self.image_label = QLabel()
-        self.image_label.setAlignment(Qt.AlignCenter)
-        self.scroll_area = QScrollArea(self)
-        self.scroll_area.setWidgetResizable(False)
-        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.scroll_area.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.scroll_area.setMinimumSize(400, 300)
-        self.scroll_area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.scroll_area.setWidget(self.image_label)
-        layout.addWidget(self.scroll_area)
-        layout.setStretchFactor(self.scroll_area, 1)
 
-    def set_image(self, pixmap):
-        if pixmap is None:
-            return
-        self.image_label.setPixmap(pixmap)
-        self.image_label.setFixedSize(pixmap.size())
-        self.scroll_area.updateGeometry()
-        self.update()
+        self.table_view = QTableView(self)
+        self.table_view.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table_view.setSelectionBehavior(QAbstractItemView.SelectItems)
+        self.table_view.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents
+        )
+        self.table_view.verticalHeader().setSectionResizeMode(
+            QHeaderView.ResizeToContents
+        )
+        layout.addWidget(self.table_view)
+
+    def set_data(self, mat_df):
+        model = QStandardItemModel(mat_df.shape[0], mat_df.shape[1], self)
+        model.setHorizontalHeaderLabels([str(c) for c in mat_df.columns])
+        model.setVerticalHeaderLabels([str(i) for i in mat_df.index])
+        for i in range(mat_df.shape[0]):
+            for j in range(mat_df.shape[1]):
+                model.setItem(i, j, QStandardItem(str(mat_df.iat[i, j])))
+        self.table_view.setModel(model)
+        self.table_view.resizeColumnsToContents()
+        self.table_view.resizeRowsToContents()
+
+    def grab_png(self):
+        pixmap = self.table_view.grab()
+        buf = io.BytesIO()
+        pixmap.save(buf, "PNG")
+        return buf.getvalue()
 
 
 class DendroWindow(QDialog):
@@ -154,27 +176,27 @@ class ComputeWorker(QObject):
     def run(self):
         try:
             results = {}
+            df = None
+            mat_df = None
+
+            if self.do_matrix or self.do_dendro or self.do_jaccard:
+                df = ex_matrix(self.file_path)
+                mat_df = flora_matrix(df, flag=False)
 
             if self.do_matrix:
-                temp = ex_matrix(self.file_path)
-                mat_df = flora_matrix(temp, flag=False)
-                fig = build_matrix_figure(mat_df)
-                results['matrix_png'] = figure_to_png_bytes(fig, dpi=100)
-                results['matrix_df'] = mat_df
-                plt.close(fig)
+                results["matrix_df"] = mat_df
 
             if self.do_dendro:
-                fig = flora_dendro(self.file_path)
-                results['dendro_png'] = figure_to_png_bytes(fig, dpi=100)
+                fig = flora_dendro_from_df(mat_df)
+                results["dendro_png"] = figure_to_png_bytes(fig, dpi=100)
                 plt.close(fig)
 
             if self.do_jaccard:
-                fig = flora_jaccar(self.file_path)
-                results['jaccard_png'] = figure_to_png_bytes(fig, dpi=100)
+                fig = flora_jaccar_from_df(mat_df)
+                results["jaccard_png"] = figure_to_png_bytes(fig, dpi=100)
                 plt.close(fig)
 
             self.finished.emit(results)
-
         except Exception as e:
             self.error.emit(str(e), traceback.format_exc())
 
@@ -187,16 +209,16 @@ class Main(QDialog, Ui_Dialog):
         self.file_path = ""
         self.thread = None
         self.worker = None
+        self.matrix_win = None
+        self.dendro_win = None
+        self.Grad_win = None
+
         self.pushButton_load.clicked.connect(self.on_button_clicked_load)
         self.pushButton_create.clicked.connect(self.on_create_clicked)
-
-        fig = plt.figure()
-        plt.close(fig)
 
     def on_button_clicked_load(self):
         self.file_path = self.lineEdit.text()
         self.label_name_buffer.setText(self.file_path)
-        
 
     def on_create_clicked(self):
         if not self.file_path:
@@ -223,51 +245,51 @@ class Main(QDialog, Ui_Dialog):
         self.worker.error.connect(self.worker.deleteLater)
         self.thread.finished.connect(self.thread.deleteLater)
 
-        
         self.thread.start()
 
     def on_computation_finished(self, results):
         self.pushButton_create.setEnabled(True)
         save_dir = get_save_dir()
 
-        if 'matrix_png' in results:
-            png_bytes = results['matrix_png']
-            save_png = os.path.join(save_dir, 'floristic_matrix.png')
-            with open(save_png, 'wb') as f:
-                f.write(png_bytes)
+        if "matrix_df" in results:
+            self.matrix_win = MatrixWindow(self)
+            self.matrix_win.set_data(results["matrix_df"])
+            self.matrix_win.show()
 
             try:
-                save_xlsx = os.path.join(save_dir, 'floristic_matrix.xlsx')
-                results['matrix_df'].to_excel(save_xlsx, index=True)
+                png_bytes = self.matrix_win.grab_png()
+                save_png = os.path.join(save_dir, "floristic_matrix.png")
+                with open(save_png, "wb") as f:
+                    f.write(png_bytes)
             except Exception:
                 pass
 
-            pixmap = QPixmap()
-            pixmap.loadFromData(png_bytes, 'PNG')
-            self.second_win = MatrixWindow(self)
-            self.second_win.set_image(pixmap)
-            self.second_win.show()
+            try:
+                save_xlsx = os.path.join(save_dir, "floristic_matrix.xlsx")
+                results["matrix_df"].to_excel(save_xlsx, index=True)
+            except Exception:
+                pass
 
-        if 'dendro_png' in results:
-            png_bytes = results['dendro_png']
-            save_path = os.path.join(save_dir, 'dendrogram.png')
-            with open(save_path, 'wb') as f:
+        if "dendro_png" in results:
+            png_bytes = results["dendro_png"]
+            save_path = os.path.join(save_dir, "dendrogram.png")
+            with open(save_path, "wb") as f:
                 f.write(png_bytes)
 
             pixmap = QPixmap()
-            pixmap.loadFromData(png_bytes, 'PNG')
+            pixmap.loadFromData(png_bytes, "PNG")
             self.dendro_win = DendroWindow(self)
             self.dendro_win.set_image(pixmap)
             self.dendro_win.show()
 
-        if 'jaccard_png' in results:
-            png_bytes = results['jaccard_png']
-            save_path = os.path.join(save_dir, 'jaccard_heatmap.png')
-            with open(save_path, 'wb') as f:
+        if "jaccard_png" in results:
+            png_bytes = results["jaccard_png"]
+            save_path = os.path.join(save_dir, "jaccard_heatmap.png")
+            with open(save_path, "wb") as f:
                 f.write(png_bytes)
 
             pixmap = QPixmap()
-            pixmap.loadFromData(png_bytes, 'PNG')
+            pixmap.loadFromData(png_bytes, "PNG")
             self.Grad_win = JaccardWindow(self)
             self.Grad_win.set_image(pixmap)
             self.Grad_win.show()

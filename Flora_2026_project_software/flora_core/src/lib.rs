@@ -47,7 +47,11 @@ fn ex_matrix(py: Python, path: &str) -> PyResult<PyObject> {
             if row.is_empty() {
                 continue;
             }
-            let species = row[species_idx].to_string();
+            // Безопасное чтение: если строка короче, чем species_idx, пропускаем
+            let species = match row.get(species_idx) {
+                Some(c) => c.to_string(),
+                None => continue,
+            };
             if species.trim().is_empty() {
                 continue;
             }
@@ -56,6 +60,9 @@ fn ex_matrix(py: Python, path: &str) -> PyResult<PyObject> {
             for (i, cell) in row.iter().enumerate() {
                 if i == species_idx {
                     continue;
+                }
+                if k >= territories.len() {
+                    break;
                 }
                 let v = match cell {
                     Data::Int(n) => *n as f64,
@@ -150,6 +157,9 @@ fn compute_linkage(py: Python, dist: Vec<Vec<f64>>, method_str: &str) -> PyResul
 
     py.allow_threads(|| {
         let n = dist.len();
+        if n < 2 {
+            return Ok(Vec::new());
+        }
         let mut cond = Vec::with_capacity(n * (n - 1) / 2);
         for i in 0..n {
             for j in (i + 1)..n {
