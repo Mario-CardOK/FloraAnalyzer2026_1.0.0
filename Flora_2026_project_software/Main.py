@@ -2,8 +2,8 @@ import sys
 import os
 import io
 import traceback
-from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer
-from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
+from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer, QAbstractTableModel
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -15,8 +15,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHeaderView,
 )
-
-# from Dendo import Ui_DendoWindow
+from Dendo import Ui_DendoWindow
 from Main_ui import Ui_Dialog
 from Matrix import Ui_Matrix_Dialog
 
@@ -52,11 +51,30 @@ def show_error(parent, title, message, details=""):
     msg.exec()
 
 
-def figure_to_png_bytes(fig, dpi=100):
-    buf = io.BytesIO()
-    fig.savefig(buf, format="png", dpi=dpi)
-    buf.seek(0)
-    return buf.getvalue()
+class MatrixModel(QAbstractTableModel):
+    """Ленивая модель: QTableView запрашивает только видимые ячейки."""
+
+    def __init__(self, df, parent=None):
+        super().__init__(parent)
+        self._df = df
+
+    def rowCount(self, parent=None):
+        return self._df.shape[0]
+
+    def columnCount(self, parent=None):
+        return self._df.shape[1]
+
+    def data(self, index, role=Qt.DisplayRole):
+        if role == Qt.DisplayRole:
+            return str(self._df.iat[index.row(), index.column()])
+        return None
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if role == Qt.DisplayRole:
+            if orientation == Qt.Horizontal:
+                return str(self._df.columns[section])
+            return str(self._df.index[section])
+        return None
 
 
 class MatrixWindow(QDialog, Ui_Matrix_Dialog):
@@ -70,26 +88,20 @@ class MatrixWindow(QDialog, Ui_Matrix_Dialog):
         self.table_view = QTableView(self)
         self.table_view.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table_view.setSelectionBehavior(QAbstractItemView.SelectItems)
-        self.table_view.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeToContents
-        )
-        self.table_view.verticalHeader().setSectionResizeMode(
-            QHeaderView.ResizeToContents
-        )
         layout.addWidget(self.table_view)
 
     def set_data(self, mat_df):
-        model = QStandardItemModel(mat_df.shape[0], mat_df.shape[1], self)
-        model.setHorizontalHeaderLabels([str(c) for c in mat_df.columns])
-        model.setVerticalHeaderLabels([str(i) for i in mat_df.index])
-        for i in range(mat_df.shape[0]):
-            for j in range(mat_df.shape[1]):
-                model.setItem(i, j, QStandardItem(str(mat_df.iat[i, j])))
-        self.table_view.setModel(model)
-        self.table_view.resizeColumnsToContents()
-        self.table_view.resizeRowsToContents()
+        self._model = MatrixModel(mat_df, self)
+        self.table_view.setModel(self._model)
+
+        n, m = mat_df.shape
+        if n <= 100 and m <= 100:
+            self.table_view.resizeColumnsToContents()
+            self.table_view.resizeRowsToContents()
 
     def grab_png(self):
+        if self._model.rowCount() > 300 or self._model.columnCount() > 300:
+            return None
         pixmap = self.table_view.grab()
         buf = io.BytesIO()
         pixmap.save(buf, "PNG")
@@ -158,13 +170,10 @@ class ComputeWorker(QObject):
         self.do_jaccard = do_jaccard
 
     def run(self):
-        # Ленивые импорты — грузятся только при нажатии «Выполнить»
         import matplotlib
 
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
-        import pandas as pd
-        import numpy as np
         from flora_wrapper import (
             ex_matrix,
             flora_matrix,
@@ -205,6 +214,23 @@ class ComputeWorker(QObject):
             self.error.emit(str(e), traceback.format_exc())
 
 
+class SaveWorker(QObject):
+    finished = Signal()
+    error = Signal(str)
+
+    def __init__(self, mat_df, path):
+        super().__init__()
+        self.mat_df = mat_df
+        self.path = path
+
+    def run(self):
+        try:
+            self.mat_df.to_excel(self.path, index=True)
+            self.finished.emit()
+        except Exception as e:
+            self.error.emit(str(e))
+
+
 class Main(QDialog, Ui_Dialog):
     def __init__(self):
         super().__init__()
@@ -213,6 +239,8 @@ class Main(QDialog, Ui_Dialog):
         self.file_path = ""
         self.thread = None
         self.worker = None
+        self.save_thread = None
+        self.save_worker = None
         self.matrix_win = None
         self.dendro_win = None
         self.Grad_win = None
@@ -263,19 +291,26 @@ class Main(QDialog, Ui_Dialog):
             def capture_and_save():
                 try:
                     png_bytes = self.matrix_win.grab_png()
-                    save_png = os.path.join(save_dir, "floristic_matrix.png")
-                    with open(save_png, "wb") as f:
-                        f.write(png_bytes)
+                    if png_bytes:
+                        save_png = os.path.join(save_dir, "floristic_matrix.png")
+                        with open(save_png, "wb") as f:
+                            f.write(png_bytes)
                 except Exception:
                     pass
 
             QTimer.singleShot(100, capture_and_save)
 
-            try:
-                save_xlsx = os.path.join(save_dir, "floristic_matrix.xlsx")
-                results["matrix_df"].to_excel(save_xlsx, index=True)
-            except Exception:
-                pass
+            save_xlsx = os.path.join(save_dir, "floristic_matrix.xlsx")
+            self.save_thread = QThread()
+            self.save_worker = SaveWorker(results["matrix_df"], save_xlsx)
+            self.save_worker.moveToThread(self.save_thread)
+            self.save_thread.started.connect(self.save_worker.run)
+            self.save_worker.finished.connect(self.save_thread.quit)
+            self.save_worker.error.connect(self.save_thread.quit)
+            self.save_worker.finished.connect(self.save_worker.deleteLater)
+            self.save_worker.error.connect(self.save_worker.deleteLater)
+            self.save_thread.finished.connect(self.save_thread.deleteLater)
+            self.save_thread.start()
 
         if "dendro_png" in results:
             png_bytes = results["dendro_png"]

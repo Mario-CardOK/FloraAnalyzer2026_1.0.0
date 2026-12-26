@@ -1,0 +1,11 @@
+flora_core-0.1.0.dist-info/INSTALLER,sha256=zuuue4knoyJ-UwPPXg8fezS7VCrXJQrAP7zeNuwvFQg,4
+flora_core-0.1.0.dist-info/METADATA,sha256=9CQVJ6HnvLJCvq8fMAYXwlUjyVROis9HazRc8BrDF3c,77
+flora_core-0.1.0.dist-info/RECORD,,
+flora_core-0.1.0.dist-info/REQUESTED,sha256=47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU,0
+flora_core-0.1.0.dist-info/WHEEL,sha256=dIVMSIcjhd6Qr_xhxfHN1VNNP7nshqZa2BSEZix54zU,97
+flora_core-0.1.0.dist-info/direct_url.json,sha256=boVj1Q674xqPgeIjBs2oWsuodJA0ojMve1BuBXGU9Z4,296
+flora_core-0.1.0.dist-info/sboms/flora_core.cyclonedx.json,sha256=98n0t2xv9UEjwF_A8-ac97rLG2UdL4xOTozbAZii9hE,54641
+flora_core/__init__.py,sha256=_gpNnoEwbkSkeq2XIDWEHJVzAe4mAdXyf7ZujLryrAg,123
+flora_core/__pycache__/__init__.cpython-311.pyc,,
+flora_core/flora_core.cp311-win_amd64.pyd,sha256=PWL3oYoN6Gg4vudPDuLjHoY7McV1sl5gnKgNn2HwLmg,775680
+flora_core/flora_core.pdb,sha256=yblYmDDycJwQX99PtNEy7UaYQ6CizY4m4h9mQUf6Uc8,1585152
