@@ -1,16 +1,8 @@
-import matplotlib
-
-matplotlib.use("Agg")
-
 import sys
-import io
 import os
+import io
 import traceback
-import pandas as pd
-import matplotlib.pyplot as plt
-import numpy as np
-
-from PySide6.QtCore import Qt, QThread, Signal, QObject
+from PySide6.QtCore import Qt, QThread, Signal, QObject, QTimer
 from PySide6.QtGui import QPixmap, QStandardItemModel, QStandardItem
 from PySide6.QtWidgets import (
     QApplication,
@@ -18,23 +10,15 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QLabel,
     QVBoxLayout,
-    QSizePolicy,
     QMessageBox,
     QTableView,
     QAbstractItemView,
     QHeaderView,
 )
 
-from Dendo import Ui_DendoWindow
+# from Dendo import Ui_DendoWindow
 from Main_ui import Ui_Dialog
 from Matrix import Ui_Matrix_Dialog
-
-from flora_wrapper import (
-    ex_matrix,
-    flora_matrix,
-    flora_dendro_from_df,
-    flora_jaccar_from_df,
-)
 
 
 def get_script_dir():
@@ -174,6 +158,20 @@ class ComputeWorker(QObject):
         self.do_jaccard = do_jaccard
 
     def run(self):
+        # Ленивые импорты — грузятся только при нажатии «Выполнить»
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import pandas as pd
+        import numpy as np
+        from flora_wrapper import (
+            ex_matrix,
+            flora_matrix,
+            flora_dendro_from_df,
+            flora_jaccar_from_df,
+        )
+
         try:
             results = {}
             df = None
@@ -188,12 +186,18 @@ class ComputeWorker(QObject):
 
             if self.do_dendro:
                 fig = flora_dendro_from_df(mat_df)
-                results["dendro_png"] = figure_to_png_bytes(fig, dpi=100)
+                buf = io.BytesIO()
+                fig.savefig(buf, format="png", dpi=100)
+                buf.seek(0)
+                results["dendro_png"] = buf.getvalue()
                 plt.close(fig)
 
             if self.do_jaccard:
                 fig = flora_jaccar_from_df(mat_df)
-                results["jaccard_png"] = figure_to_png_bytes(fig, dpi=100)
+                buf = io.BytesIO()
+                fig.savefig(buf, format="png", dpi=100)
+                buf.seek(0)
+                results["jaccard_png"] = buf.getvalue()
                 plt.close(fig)
 
             self.finished.emit(results)
@@ -256,13 +260,16 @@ class Main(QDialog, Ui_Dialog):
             self.matrix_win.set_data(results["matrix_df"])
             self.matrix_win.show()
 
-            try:
-                png_bytes = self.matrix_win.grab_png()
-                save_png = os.path.join(save_dir, "floristic_matrix.png")
-                with open(save_png, "wb") as f:
-                    f.write(png_bytes)
-            except Exception:
-                pass
+            def capture_and_save():
+                try:
+                    png_bytes = self.matrix_win.grab_png()
+                    save_png = os.path.join(save_dir, "floristic_matrix.png")
+                    with open(save_png, "wb") as f:
+                        f.write(png_bytes)
+                except Exception:
+                    pass
+
+            QTimer.singleShot(100, capture_and_save)
 
             try:
                 save_xlsx = os.path.join(save_dir, "floristic_matrix.xlsx")
