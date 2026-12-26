@@ -1,0 +1,35 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.so
+.Python
+*.egg-info/
+.eggs/
+pip-log.txt
+
+# ===== Виртуальные окружения =====
+venv/
+.venv/
+env/
+ENV/
+
+# ===== PyCharm / IDE =====
+.idea/
+.vscode/
+*.iml
+
+# ===== PyInstaller / сборка =====
+build/
+dist/
+*.spec
+*.pkg
+*.exe
+
+# ===== Тесты =====
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ===== OS =====
+.DS_Store
+Thumbs.db
